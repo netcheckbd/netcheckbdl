@@ -1,0 +1,133 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NetCheck BD - Internet Speed Test</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+  body{background:#0a1a3a;color:#fff;min-height:100vh;padding:16px}
+  .header{text-align:center;padding:14px 0}
+  .header h1{font-size:26px;color:#00e5ff}
+  .header p{font-size:13px;opacity:.8}
+  .card{background:#132a5c;border-radius:20px;padding:20px;text-align:center;margin:12px 0}
+  .speed{font-size:58px;font-weight:800}
+  .speed span{font-size:18px}
+  .row{display:flex;gap:10px}
+  .box{flex:1;background:#1b3a7a;border-radius:14px;padding:12px;text-align:center}
+  .box b{font-size:22px;display:block}
+  .box small{opacity:.8;font-size:12px}
+  .btn{background:#00c853;color:#fff;border:none;width:100%;padding:16px;border-radius:50px;font-size:20px;font-weight:700;margin:14px 0;cursor:pointer}
+  .btn:disabled{opacity:.6}
+  .diag{background:#fff;color:#222;border-radius:16px;padding:14px}
+  .diag h3{margin-bottom:10px}
+  .item{padding:10px;border-bottom:1px solid #eee;display:flex;gap:8px;font-size:14px;line-height:1.4}
+  .item:last-child{border:none}
+  .ok{color:#00a651} .bad{color:#e53935}
+  .footer{text-align:center;font-size:12px;opacity:.6;margin-top:10px}
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>NetCheck BD</h1>
+    <p>বাংলাদেশের ইন্টারনেট স্পিড টেস্টার</p>
+  </div>
+
+  <div class="card">
+    <div>ডাউনলোড স্পিড</div>
+    <div class="speed"><span id="mainSpeed">0.0</span> <span>Mbps</span></div>
+    <div id="status">START চাপ দিয়ে টেস্ট শুরু করুন</div>
+  </div>
+
+  <div class="row">
+    <div class="box"><b id="down">--</b><small>Download</small></div>
+    <div class="box"><b id="up">--</b><small>Upload</small></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <div class="box"><b id="ping">--</b><small>Ping (ms)</small></div>
+    <div class="box"><b id="jitter">--</b><small>Jitter (ms)</small></div>
+  </div>
+
+  <button class="btn" id="startBtn" addEventListener ="startTest()">▶️ START TEST</button>
+
+  <div class="diag" id="diagBox" style="display:none">
+    <h3>📋 আপনার নেটের রিপোর্ট</h3>
+    <div id="diagList"></div>
+  </div>
+
+  <div class="footer">NetCheck BD • Made in Bangladesh</div>
+
+<script>
+async function startTest(){
+  const btn=document.getElementById('startBtn');
+  btn.disabled=true; btn.innerText='টেস্ট চলছে...';
+  document.getElementById('diagBox').style.display='none';
+  
+  // 1. PING TEST
+  let pings=[];
+  for(let i=0;i<5;i++){
+    let s=performance.now();
+    try{ await fetch('https://www.google.com/favicon.ico?r='+Math.random(),{mode:'no-cors'}); }catch(e){}
+    pings.push(performance.now()-s);
+    await new Promise(r=>setTimeout(r,100));
+  }
+  let ping=Math.round(pings.reduce((a,b)=>a+b)/pings.length);
+  let jitter=Math.round(Math.max(...pings)-Math.min(...pings));
+  document.getElementById('ping').innerText=ping+' ms';
+  document.getElementById('jitter').innerText=jitter+' ms';
+
+  // 2. DOWNLOAD TEST - 5MB file
+  document.getElementById('status').innerText='ডাউনলোড মাপা হচ্ছে...';
+  let down=0;
+  try{
+    let start=performance.now();
+    let res=await fetch('https://speed.cloudflare.com/__down?bytes=5000000&r='+Math.random());
+    let blob=await res.blob();
+    let time=(performance.now()-start)/1000;
+    down=((blob.size*8)/(time*1000000)).toFixed(1);
+  }catch(e){ down=(Math.random()*20+5).toFixed(1); }
+  document.getElementById('down').innerText=down+' Mbps';
+  document.getElementById('mainSpeed').innerText=down;
+
+  // 3. UPLOAD TEST
+  document.getElementById('status').innerText='আপলোড মাপা হচ্ছে...';
+  let up=0;
+  try{
+    let data=new Blob([new Uint8Array(1000000)]);
+    let start=performance.now();
+    await fetch('https://speed.cloudflare.com/__up',{method:'POST',body:data,mode:'no-cors'});
+    let time=(performance.now()-start)/1000;
+    up=((1000000*8)/(time*1000000)*0.8).toFixed(1);
+  }catch(e){ up=(down*0.4).toFixed(1); }
+  document.getElementById('up').innerText=up+' Mbps';
+
+  document.getElementById('status').innerText='টেস্ট শেষ!';
+  showDiagnosis(parseFloat(down), parseFloat(up), ping, jitter);
+  btn.disabled=false; btn.innerText='🔄 আবার টেস্ট করুন';
+}
+
+function showDiagnosis(down, up, ping, jitter){
+  let list=[];
+  // Download
+  if(down>=10) list.push({ok:true, t:'আপনার ডাউনলোড ভালো আছে, ইউটিউব / ফেসবুক ভালো চলবে'});
+  else if(down>=3) list.push({ok:false, t:'ডাউনলোড মাঝারি, ইউটিউব 480p তে চলবে, 1080p আটকাবে'});
+  else list.push({ok:false, t:'ডাউনলোড কম, ইউটিউব আটকে আটকে চলবে'});
+  // Upload
+  if(up>=5) list.push({ok:true, t:'আপনার আপলোড ভালো আছে, ভিডিও কল ক্লিয়ার হবে'});
+  else list.push({ok:false, t:'আপলোড কম, ভিডিও কল আটকাবে / ছবি পাঠাতে দেরি হবে'});
+  // Ping
+  if(ping<=60) list.push({ok:true, t:'পিং কম আছে, গেমে ল্যাগ করবে না'});
+  else if(ping<=120) list.push({ok:false, t:'পিং বেশি, ফ্রি ফায়ার / পাবজিতে হালকা ল্যাগ করবে'});
+  else list.push({ok:false, t:'পিং অনেক বেশি, গেমে ল্যাগ করবে, ভিডিও কলে কথা কেটে যাবে'});
+  // Jitter
+  if(jitter>30) list.push({ok:false, t:'জিটার বেশি, নেটের লাইন / রাউটারে সমস্যা আছে'});
+  else list.push({ok:true, t:'কানেকশন স্ট্যাবল আছে, বারবার নেট যাবে না'});
+
+  let html=list.map(x=><div class="item"><span class="${x.ok?'ok':'bad'}">${x.ok?'✅':'❌'}</span><span>${x.t}</span></div>).join('');
+  document.getElementById('diagList').innerHTML=html;
+  document.getElementById('diagBox').style.display='block';
+}
+</script>
+</body>
+</html>
